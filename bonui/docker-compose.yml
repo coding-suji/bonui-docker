@@ -1,0 +1,19 @@
+services:
+  mediawiki:
+    image: mediawiki:1.46.0
+    container_name: mediawiki
+    restart: unless-stopped
+
+    ports:
+      - "8080:80"
+
+    volumes:
+      - ./images:/var/www/html/images
+      - ./LocalSettings.php:/var/www/html/LocalSettings.php
+
+    networks:
+      - mediawiki_net
+
+networks:
+  bonui_net:
+    external: true

@@ -1,0 +1,15 @@
+services:
+  scratch:
+    image: scratch:latest
+    container_name: scratch
+    restart: unless-stopped
+
+    ports:
+      - "8601:8601"
+
+    networks:
+      - bonui_net
+
+networks:
+  bonui_net:
+    name: bonui_net

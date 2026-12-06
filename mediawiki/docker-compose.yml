@@ -1,0 +1,20 @@
+services:
+  mediawiki:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: mediawiki
+
+    restart: unless-stopped
+
+    volumes:
+      - ./images:/var/www/html/images
+      - ./LocalSettings.php:/var/www/html/LocalSettings.php
+
+    networks:
+      - bonui_net
+
+networks:
+  bonui_net:
+    external: true

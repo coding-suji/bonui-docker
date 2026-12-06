@@ -1,0 +1,23 @@
+services:
+  wiki:
+    image: ghcr.io/requarks/wiki:2
+    container_name: wikijs
+    init: true
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: wikijs
+      DB_PASS: ${WIKIJS_DB_PASSWORD}
+      DB_NAME: wikijs
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    networks:
+      - bonui_net
+    volumes:
+      - ./wikijs-data:/wiki/data
+
+networks:
+  bonui_net:
+    external: true

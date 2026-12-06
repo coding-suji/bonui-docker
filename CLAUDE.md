@@ -1,0 +1,39 @@
+# bonui-docker
+
+학원 서버(`dhhong-server`)의 Docker 서비스 설정. 서버 경로는 `/home/dhhong/docker`.
+
+## 구조 (서비스마다 같은 패턴)
+
+- 서비스별 폴더 `<이름>/docker-compose.yml`
+  - `container_name` 지정, `restart: unless-stopped`
+  - 외부 네트워크 `bonui_net` (`external: true`) 에 연결
+- `web/` = nginx (`nginx:latest`, 80 포트)
+  - `www/` 에 bonui 정적 파일 (bonui 저장소의 `make install`)
+  - `conf.d/<이름>.coding.conf` 서비스마다 `server_name <이름>.coding` 한 개
+  - 프록시 대상은 컨테이너 이름(`http://jenkins:8080`, `http://slideshow:8765`) 또는 `172.16.0.2:<포트>`
+- `dns/` = technitium DNS (`dns.coding`) — `*.coding` 레코드 관리
+- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), slideshow
+
+## 새 서비스 추가
+
+1. `<이름>/docker-compose.yml` (위 패턴)
+2. `web/conf.d/<이름>.coding.conf`
+3. DNS 에 `<이름>.coding` → 서버 IP 레코드 추가 (technitium 웹 UI)
+4. `cd <이름> && docker compose up -d`, 그다음 `cd web && docker compose restart web`
+
+## slideshow
+
+- 이미지는 `../../slideshow-maker` (서버: `/home/dhhong/slideshow-maker`) 에서 빌드, 데이터는 `slideshow_data` 볼륨
+- GTX 960 사용: `deploy.resources` GPU 예약 (`gpu, compute, video, utility`) — NVENC 는 libcuda(compute)와 libnvidia-encode(video) 둘 다 필요
+- 서버에 nvidia-container-toolkit 이 없으면 컨테이너가 시작되지 않음
+
+## 알려진 문제 (아직 손대지 않음)
+
+- `bonui/docker-compose.yml` 은 mediawiki 설정을 복사한 것이고, 정의되지 않은 `mediawiki_net` 을 써서 동작하지 않음
+- jenkins 와 `bonui/` 가 둘 다 호스트 8080 포트 사용
+- 비밀번호는 서비스 폴더의 `.env` (git 제외, `.env.example` 참고). `mediawiki/LocalSettings.php` 에는 아직 비밀번호·키가 평문으로 커밋되어 있음. 이 파일에 비밀번호를 적지 말 것
+
+## 작업 방식
+
+- 커밋은 `main` 에 바로. 커밋·push 는 요청할 때만
+- 질문에는 답만 할 것. 시키지 않은 작업을 하지 않음

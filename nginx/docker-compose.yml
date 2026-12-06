@@ -1,0 +1,16 @@
+services:
+  web:
+    image: nginx:latest
+    container_name: web
+    ports:
+      - "80:80"
+    volumes:
+      - ./www:/usr/share/nginx/html:ro
+      - ./conf.d:/etc/nginx/conf.d
+    restart: unless-stopped
+    networks:
+      - bonui_net
+
+networks:
+  bonui_net:
+    external: true
