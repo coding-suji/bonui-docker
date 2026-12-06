@@ -1,0 +1,13 @@
+pipeline {
+  agent any
+  options { disableConcurrentBuilds() }
+  triggers { pollSCM('H/5 * * * *') }
+  stages {
+    stage('Checkout') {
+      steps { dir('app') { git url: 'https://github.com/coding-suji/bonui-web.git', branch: 'main', credentialsId: 'github' } }
+    }
+    stage('Deploy') {
+      steps { dir('app') { sh 'make install NGINX_HTML_DIR=/home/dhhong/docker/nginx/www' } }
+    }
+  }
+}

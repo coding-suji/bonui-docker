@@ -1,0 +1,19 @@
+pipeline {
+  agent any
+  options { disableConcurrentBuilds() }
+  triggers { pollSCM('H/5 * * * *') }
+  stages {
+    stage('Checkout') {
+      steps { dir('app') { git url: 'https://github.com/coding-suji/slideshow-maker.git', branch: 'main', credentialsId: 'github' } }
+    }
+    stage('Deploy') {
+      steps {
+        sh '''
+          SLIDESHOW_SRC="$WORKSPACE/app" \
+            docker compose -f /home/dhhong/docker/slideshow/docker-compose.yml up -d --build
+          docker image prune -f
+        '''
+      }
+    }
+  }
+}
