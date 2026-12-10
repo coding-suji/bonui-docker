@@ -1,4 +1,4 @@
-// bonui-docker 컨테이너 재시작 — Jenkins 폴더 "Docker" 안의 job 들이 모두 이 파일을 씀 (수동 실행)
+// bonui-docker 컨테이너 재시작 — Jenkins 폴더 "restart" 안의 job 들이 모두 이 파일을 씀 (수동 실행)
 //
 //   job 이름 = 대상
 //     all            전체 (아래 ALL 순서대로)
