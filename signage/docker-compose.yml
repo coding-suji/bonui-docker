@@ -1,0 +1,26 @@
+services:
+  signage:
+    # 이미지 빌드: signage 소스 위치 (기본: docker 폴더와 같은 위치의 signage)
+    #   다른 곳에 있으면 .env 에 SIGNAGE_SRC=/경로/signage
+    build:
+      context: ${SIGNAGE_SRC:-../../signage}
+    image: signage:latest
+    container_name: signage
+    restart: unless-stopped
+
+    # TV 를 켜는 Wake-on-LAN 은 LAN 브로드캐스트라 docker 브리지 네트워크를 넘지 못함
+    #   → 호스트 네트워크로 실행 (bonui_net 에 붙지 않음)
+    #   web(nginx) 은 http://172.16.0.2:8790 으로 접근
+    network_mode: host
+
+    environment:
+      TZ: "Asia/Seoul"            # 예약 시각 기준 (요일·시간)
+      SIGNAGE_HOST: "0.0.0.0"
+      SIGNAGE_PORT: "8790"
+
+    volumes:
+      - signage_data:/data        # 설정(config.json), 실행 기록
+
+volumes:
+  signage_data:
+    name: signage_data

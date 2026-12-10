@@ -12,7 +12,7 @@
   - `conf.d/<이름>.coding.conf` 서비스마다 `server_name <이름>.coding` 한 개
   - 프록시 대상은 컨테이너 이름(`http://jenkins:8080`, `http://slideshow:8765`) 또는 `172.16.0.2:<포트>`
 - `dns/` = technitium DNS (`dns.coding`) — `*.coding` 레코드 관리
-- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), slideshow
+- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), slideshow, signage
 
 ## 새 서비스 추가
 
@@ -26,6 +26,12 @@
 - 이미지는 `../../slideshow-maker` (서버: `/home/dhhong/slideshow-maker`) 에서 빌드, 데이터는 `slideshow_data` 볼륨
 - GTX 960 사용: `deploy.resources` GPU 예약 (`gpu, compute, video, utility`) — NVENC 는 libcuda(compute)와 libnvidia-encode(video) 둘 다 필요
 - 서버에 nvidia-container-toolkit 이 없으면 컨테이너가 시작되지 않음
+
+## signage
+
+- 이미지는 `../../signage` (서버: `/home/dhhong/signage`) 에서 빌드, 데이터는 `signage_data` 볼륨
+- 예외적으로 `network_mode: host` (TV 를 켜는 Wake-on-LAN 브로드캐스트가 브리지를 넘지 못함) → bonui_net 미사용, nginx 는 `172.16.0.2:8790`
+- `TZ=Asia/Seoul` 이 예약 시각 기준
 
 ## 알려진 문제 (아직 손대지 않음)
 
