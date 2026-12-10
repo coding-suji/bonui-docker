@@ -41,6 +41,24 @@
 - 예외적으로 `network_mode: host` (TV 를 켜는 Wake-on-LAN 브로드캐스트가 브리지를 넘지 못함) → bonui_net 미사용, nginx 는 `172.16.0.2:8790`
 - `TZ=Asia/Seoul` 이 예약 시각 기준
 
+## login (Keycloak, SSO)
+
+- 주소 `http://login.dlab.coding`, 컨테이너 `keycloak` (bonui_net), DB 는 postgres 의 `keycloak`
+- **당분간 http 만** (도메인 구매·인증서 등록 전까지). 사설 IP(학원 LAN) 접속은 Keycloak 기본값(`sslRequired: external`)으로 허용
+  - 로그인 쿠키 공유가 http 에서도 되는 이유: 모두 `*.dlab.coding` 이라 같은 사이트
+  - https 로 바꿀 때: `KC_HOSTNAME`, nginx 인증서, 각 서비스에 등록한 리디렉트 주소, bonui iframe 주소
+- 관리 화면은 http 주소에서 열리지 않음 (Web Crypto 는 https·localhost 전용) → `KC_HOSTNAME_ADMIN=http://localhost:8180`
+  - 관리자 PC: `ssh -L 8180:127.0.0.1:8180 dhhong@서버` 후 `http://localhost:8180/admin/`
+  - 사용자 계정 화면(`/realms/<realm>/account`)도 같은 이유로 http 에서 안 열림 → 비밀번호 변경은 관리자가
+- nginx `login.dlab.coding.conf` 는 `resolver 127.0.0.11` + 변수로 프록시 (keycloak 이 꺼져 있어도 nginx 는 뜸)
+- 처음 한 번
+  1. DB 만들기 (비밀번호는 `login/.env` 의 `KEYCLOAK_DB_PASSWORD` 와 같게, 여기·git 에 적지 말 것)
+     `docker exec -it postgres psql -U admin -d bonui` 에서
+     `CREATE USER keycloak WITH PASSWORD '...';` / `CREATE DATABASE keycloak OWNER keycloak;`
+  2. `login/.env` 작성 (`.env.example` 참고) → Jenkins `restart/login`, `restart/nginx`
+  3. SSH 터널로 관리 화면 → 임시 관리자(`KEYCLOAK_ADMIN`)로 로그인 → 정식 관리자 계정 만들고 임시 계정 삭제
+  4. realm 만들기 → 사용자·그룹 → 서비스별 client (wiki.js, Jenkins, MediaWiki, oauth2-proxy)
+
 ## 알려진 문제 (아직 손대지 않음)
 
 - `bonui/docker-compose.yml` 은 mediawiki 설정을 복사한 것이고, 정의되지 않은 `mediawiki_net` 을 써서 동작하지 않음

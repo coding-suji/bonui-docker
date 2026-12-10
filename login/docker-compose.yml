@@ -1,7 +1,10 @@
 services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.4.0
+    container_name: keycloak
     command: start
+    restart: unless-stopped
+
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
@@ -9,12 +12,25 @@ services:
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
-      KC_HOSTNAME: https://login.dlab.coding
+
+      # 당분간 http 로만 운영 (도메인 구매·인증서 등록 전까지)
+      #   https 로 바꿀 때: KC_HOSTNAME 을 https 주소로, nginx 에 인증서, 각 서비스의 리디렉트 주소도 https 로
+      KC_HOSTNAME: http://login.dlab.coding
       KC_HTTP_ENABLED: "true"
-      KC_PROXY_HEADERS: xforwarded
-    expose:
-      - "8080"
-    restart: unless-stopped
+      KC_PROXY_HEADERS: xforwarded      # nginx 가 보내는 X-Forwarded-* 로 원래 주소·접속 IP 를 앎
+
+      # 관리 화면은 http 주소에서는 열리지 않음 (브라우저 Web Crypto 가 https·localhost 에서만 동작)
+      #   → 관리 화면만 localhost 주소로: 관리자 PC 에서 SSH 터널 후 http://localhost:8180/admin/
+      #       ssh -L 8180:127.0.0.1:8180 dhhong@서버
+      KC_HOSTNAME_ADMIN: http://localhost:8180
+
+    # 서버 안(127.0.0.1)에서만 열림 — SSH 터널로 관리 화면 접속용 (호스트 8080 은 jenkins 가 사용)
+    ports:
+      - "127.0.0.1:8180:8080"
+
+    # 로그인 화면은 web(nginx) 이 bonui_net 에서 http://keycloak:8080 으로 접근
+    networks:
+      - bonui_net
 
 networks:
   bonui_net:
