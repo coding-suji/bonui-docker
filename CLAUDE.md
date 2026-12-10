@@ -7,7 +7,8 @@
 - 서비스별 폴더 `<이름>/docker-compose.yml`
   - `container_name` 지정, `restart: unless-stopped`
   - 외부 네트워크 `bonui_net` (`external: true`) 에 연결
-- `web/` = nginx (`nginx:latest`, 80 포트)
+- `nginx/` = nginx 컨테이너 `web` (`nginx:latest`, 80 포트, 서버 경로 `~/docker/nginx`)
+  - 재시작: Jenkins **Nginx-Restart** job (`nginx/Jenkinsfile.restart`, 수동 실행, `nginx -t` 통과해야 재시작)
   - `www/` 에 bonui 정적 파일 (bonui 저장소의 `make install`)
   - `conf.d/<이름>.coding.conf` 서비스마다 `server_name <이름>.coding` 한 개
   - 프록시 대상은 컨테이너 이름(`http://jenkins:8080`, `http://slideshow:8765`) 또는 `172.16.0.2:<포트>`
@@ -17,9 +18,9 @@
 ## 새 서비스 추가
 
 1. `<이름>/docker-compose.yml` (위 패턴)
-2. `web/conf.d/<이름>.coding.conf`
+2. `nginx/conf.d/<이름>.coding.conf`
 3. DNS 에 `<이름>.coding` → 서버 IP 레코드 추가 (technitium 웹 UI)
-4. `cd <이름> && docker compose up -d`, 그다음 `cd web && docker compose restart web`
+4. `cd <이름> && docker compose up -d`, 그다음 Jenkins Nginx-Restart 실행 (또는 `docker restart web`)
 
 ## slideshow
 
