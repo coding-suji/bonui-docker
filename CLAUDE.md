@@ -12,6 +12,10 @@
   - `www/` 에 bonui 정적 파일 (bonui 저장소의 `make install`)
   - `conf.d/<이름>.coding.conf` 서비스마다 `server_name <이름>.coding` 한 개
   - 프록시 대상은 컨테이너 이름(`http://jenkins:8080`, `http://slideshow:8765`) 또는 `172.16.0.2:<포트>`
+- `Jenkinsfile.restart` = Jenkins 폴더 **Docker** 의 job 들이 같이 쓰는 재시작 파이프라인 (수동 실행)
+  - job 이름이 대상: `all` 또는 서비스 폴더 이름 (`db`, `dns`, `login`, `mediawiki`, `wiki.js`, `scratch`, `slideshow`, `signage`, `nginx`)
+  - 서버 `~/docker` 를 job 이 받은 최신본으로 fast-forward 한 뒤 `docker compose up -d --force-recreate --no-build`
+  - 새 서비스를 추가하면 이 파일의 `ALL` 목록과 Docker 폴더에 같은 이름의 job 추가
 - `dns/` = technitium DNS (`dns.coding`) — `*.coding` 레코드 관리
 - 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), slideshow, signage
 
@@ -20,7 +24,7 @@
 1. `<이름>/docker-compose.yml` (위 패턴)
 2. `nginx/conf.d/<이름>.coding.conf`
 3. DNS 에 `<이름>.coding` → 서버 IP 레코드 추가 (technitium 웹 UI)
-4. `cd <이름> && docker compose up -d`, 그다음 Jenkins Nginx-Restart 실행 (또는 `docker restart web`)
+4. `Jenkinsfile.restart` 의 `ALL` 에 추가, Jenkins Docker 폴더에 `<이름>` job 추가 후 실행, 그다음 Docker/nginx 실행
 
 ## slideshow
 

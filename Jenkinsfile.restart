@@ -1,0 +1,76 @@
+// bonui-docker 컨테이너 재시작 — Jenkins 폴더 "Docker" 안의 job 들이 모두 이 파일을 씀 (수동 실행)
+//
+//   job 이름 = 대상
+//     all            전체 (아래 ALL 순서대로)
+//     db, dns, ...   서비스 폴더 이름 하나 (container_name 이 아니라 폴더 이름)
+//
+//   1) 서버 ~/docker 를 이 job 이 받은 bonui-docker 최신본으로 맞춤
+//      fast-forward 만 함: 서버에서 고친 파일과 겹치거나 서버에만 있는 커밋이 있으면 멈춤
+//      (.env, data/ 처럼 git 에 없는 파일은 건드리지 않음)
+//   2) docker compose up -d --force-recreate --no-build
+//      바뀐 compose 설정을 반영하면서 다시 시작. 볼륨·데이터는 그대로, 이미지는 새로 빌드하지 않음
+//      (slideshow·signage 소스 배포는 각자의 job 이 함)
+//   nginx 는 설정 검사(nginx -t) 를 통과해야 다시 시작
+
+def DOCKER_DIR = '/home/dhhong/docker'
+
+// 전체 순서: DB 먼저, nginx 마지막
+//   jenkins 는 자기 자신이라 제외, bonui/ 는 동작하지 않는 설정이라 제외 (CLAUDE.md 알려진 문제)
+def ALL = ['db', 'dns', 'login', 'mediawiki', 'wiki.js', 'scratch', 'slideshow', 'signage', 'nginx']
+
+pipeline {
+  agent any
+  options { disableConcurrentBuilds() }
+  stages {
+    stage('Check target') {
+      steps {
+        script {
+          if (env.JOB_BASE_NAME != 'all' && !ALL.contains(env.JOB_BASE_NAME)) {
+            error "job 이름이 대상이어야 합니다: all 또는 ${ALL.join(', ')} (지금: ${env.JOB_BASE_NAME})"
+          }
+        }
+      }
+    }
+
+    stage('Sync ~/docker') {
+      steps {
+        sh """
+          git -c safe.directory='*' -C ${DOCKER_DIR} fetch -q "\$WORKSPACE" HEAD
+          git -c safe.directory='*' -C ${DOCKER_DIR} merge --ff-only FETCH_HEAD
+          git -c safe.directory='*' -C ${DOCKER_DIR} log --oneline -1
+        """
+      }
+    }
+
+    stage('Restart') {
+      steps {
+        script {
+          def targets = env.JOB_BASE_NAME == 'all' ? ALL : [env.JOB_BASE_NAME]
+          def failed = []
+          for (svc in targets) {
+            stage(svc) {
+              try {
+                def compose = "docker compose -f ${DOCKER_DIR}/${svc}/docker-compose.yml"
+                if (svc == 'nginx') {
+                  sh 'docker exec web nginx -t'
+                }
+                sh """
+                  ${compose} up -d --force-recreate --no-build
+                  sleep 3
+                  ${compose} ps
+                  test -n "\$(${compose} ps -q --status running)"
+                """
+              } catch (e) {
+                failed << svc
+                echo "${svc} 실패: ${e.message}"
+              }
+            }
+          }
+          if (failed) {
+            error "다시 시작하지 못한 서비스: ${failed.join(', ')}"
+          }
+        }
+      }
+    }
+  }
+}
