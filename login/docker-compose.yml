@@ -9,7 +9,7 @@ services:
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
-      KC_HOSTNAME: https://login.coding
+      KC_HOSTNAME: https://login.dlab.coding
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
     expose:

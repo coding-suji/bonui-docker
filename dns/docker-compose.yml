@@ -13,7 +13,7 @@ services:
       - ./dns-data:/etc/dns
 
     environment:
-      - DNS_SERVER_DOMAIN=dns.coding
+      - DNS_SERVER_DOMAIN=dns.dlab.coding
       - DNS_SERVER_ADMIN_PASSWORD=${DNS_ADMIN_PASSWORD}
       - DNS_SERVER_WEB_SERVICE_HTTP_PORT=5380
 

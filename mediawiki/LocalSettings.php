@@ -29,7 +29,7 @@ $wgMetaNamespace = "디랩코딩_죽전캠퍼스";
 $wgScriptPath = "";
 
 ## The protocol and server name to use in fully-qualified URLs
-$wgServer = "http://wiki.coding";
+$wgServer = "http://wiki.dlab.coding";
 
 ## The URL path to static resources (images, scripts, etc.)
 $wgResourceBasePath = $wgScriptPath;
