@@ -30,7 +30,7 @@
 
 ## signage
 
-- 이미지는 `../../signage` (서버: `/home/dhhong/signage`) 에서 빌드, 데이터는 `signage_data` 볼륨
+- 이미지는 `../../signage` (서버: `/home/dhhong/signage`) 에서 빌드, 데이터는 서버 폴더 `signage/data` (bind mount, git 제외) — 재배포해도 TV·예약 유지
 - 예외적으로 `network_mode: host` (TV 를 켜는 Wake-on-LAN 브로드캐스트가 브리지를 넘지 못함) → bonui_net 미사용, nginx 는 `172.16.0.2:8790`
 - `TZ=Asia/Seoul` 이 예약 시각 기준
 

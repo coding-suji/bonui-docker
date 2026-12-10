@@ -18,9 +18,9 @@ services:
       SIGNAGE_HOST: "0.0.0.0"
       SIGNAGE_PORT: "8790"
 
+    # TV 목록·예약(config.json), 실행 기록은 서버 폴더에 저장 → 재배포·이미지 재빌드해도 그대로
+    #   기본: 이 파일 옆 data/ (서버: /home/dhhong/docker/signage/data)
+    #   다른 곳에 두려면 .env 에 SIGNAGE_DATA=/경로
+    #   폴더가 없으면 docker 가 만들고, 컨테이너가 시작할 때 소유자를 맞춤
     volumes:
-      - signage_data:/data        # 설정(config.json), 실행 기록
-
-volumes:
-  signage_data:
-    name: signage_data
+      - ${SIGNAGE_DATA:-./data}:/data
