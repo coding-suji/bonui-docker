@@ -16,7 +16,7 @@ def DOCKER_DIR = '/home/dhhong/docker'
 
 // 전체 순서: DB 먼저, nginx 마지막
 //   jenkins 는 자기 자신이라 제외, bonui/ 는 동작하지 않는 설정이라 제외 (CLAUDE.md 알려진 문제)
-def ALL = ['db', 'dns', 'login', 'mediawiki', 'wiki.js', 'scratch', 'slideshow', 'signage', 'nginx']
+def ALL = ['db', 'dns', 'login', 'auth', 'mediawiki', 'wiki.js', 'scratch', 'slideshow', 'signage', 'nginx']
 
 pipeline {
   agent any
