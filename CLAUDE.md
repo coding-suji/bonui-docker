@@ -66,8 +66,8 @@
 - 로그인 쿠키 `_dlab_sso` 는 `.dlab.coding` 전체에 공유 → 한 번 로그인하면 보호된 사이트 모두 통과
 - nginx 에서 사이트별로 켬: server 에 `include .../sso/server.inc;`, location 에 `sso/require.inc` (로그인한 누구나)
   또는 `sso/require-admin.inc` (Keycloak `관리자` 그룹만, 그룹 이름은 `server.inc` 에 URL 인코딩으로 들어 있음)
-  - 지금 보호: www(`default.conf`), slideshow, signage(관리자만)
-  - 보호하지 않음: scratch(학생용), wiki·wikijs·jenkins(각자 OIDC 로 연결 예정), dns, login
+  - 지금 보호: signage(관리자만)
+  - 보호하지 않음: www(`default.conf`)·slideshow (누구나), scratch(학생용), wiki·wikijs·jenkins(각자 OIDC 로 연결 예정), dns, login
 - 보호된 사이트의 예전 주소 `<이름>.coding` 은 dlab 주소로 301 (쿠키가 안 붙어 로그인이 반복되므로)
 - oauth2-proxy 가 꺼져 있으면 보호된 사이트는 500
 - 로그아웃: `http://auth.dlab.coding/oauth2/sign_out` (oauth2-proxy 쿠키만 지움, Keycloak 세션은 남음)
