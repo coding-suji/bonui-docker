@@ -14,13 +14,13 @@
     (예전 `<이름>.coding` 은 옮기는 동안만 같이 받음. 다 옮기면 지우기)
   - 프록시 대상은 컨테이너 이름(`http://jenkins:8080`, `http://slideshow:8765`) 또는 `172.16.0.2:<포트>`
 - `Jenkinsfile.restart` = Jenkins 폴더 **restart** 의 job 들이 같이 쓰는 재시작 파이프라인 (수동 실행)
-  - job 이름이 대상: `all` 또는 서비스 폴더 이름 (`db`, `dns`, `login`, `auth`, `mediawiki`, `wiki.js`, `scratch`, `slideshow`, `signage`, `nginx`)
+  - job 이름이 대상: `all` 또는 서비스 폴더 이름 (`db`, `dns`, `login`, `auth`, `campus`, `mediawiki`, `wiki.js`, `scratch`, `slideshow`, `signage`, `nginx`)
   - 서버 `~/docker` 를 job 이 받은 최신본으로 fast-forward 한 뒤 `docker compose up -d --force-recreate --no-build`
   - 새 서비스를 추가하면 이 파일의 `ALL` 목록과 restart 폴더에 같은 이름의 job 추가
 - `dns/` = technitium DNS (`dns.dlab.coding`) — `*.dlab.coding` 레코드 관리
 - 주소는 모두 `*.dlab.coding` (`*.coding` 바로 아래가 아님): 브라우저가 `.coding` 을 `.com` 같은 최상위로 보기 때문에,
   한 단계 내려야 모든 서비스가 같은 사이트가 됨 → 로그인 쿠키 공유(SSO), bonui iframe 안에서도 로그인 유지
-- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), auth(oauth2-proxy), slideshow, signage
+- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), auth(oauth2-proxy), campus(원생 관리), slideshow, signage
 
 ## 새 서비스 추가
 
@@ -28,6 +28,21 @@
 2. `nginx/conf.d/<이름>.dlab.coding.conf`
 3. DNS: `*.dlab.coding` 와일드카드 레코드가 있으면 따로 할 일 없음
 4. `Jenkinsfile.restart` 의 `ALL` 에 추가, Jenkins restart 폴더에 `<이름>` job 추가 후 실행, 그다음 `restart/nginx` 실행
+
+## campus (원생 관리)
+
+- 이미지는 `../../bonui-campus` (서버: `/home/dhhong/bonui-campus`) 에서 빌드, 소스 배포는 Jenkins `campus` job (`campus/Jenkinsfile`)
+- 주소 `http://campus.dlab.coding`, 컨테이너 `campus` (bonui_net, 포트 안 엶 — 학생 개인정보라 nginx 로그인 확인을 반드시 거침)
+- nginx 는 `sso/require-staff.inc` (Keycloak `관리자`·`강사` 그룹) + 사용자 이름을 `X-Auth-Request-Preferred-Username` 로 넘김 → 앱의 변경 기록 '누가'
+- DB 는 postgres 공용 DB `bonui` 안의 **`campus` 스키마** (사용자 `campus` 는 이 스키마만 씀). 앱이 시작할 때 구조를 최신으로 맞춤 (alembic)
+- 처음 한 번
+  1. DB 만들기 (비밀번호는 `campus/.env` 의 `CAMPUS_DB_PASSWORD` 와 같게, 여기·git 에 적지 말 것)
+     `docker exec -it postgres psql -U admin -d bonui` 에서
+     `CREATE USER campus WITH PASSWORD '<비밀번호>';` → `CREATE SCHEMA campus AUTHORIZATION campus;`
+  2. `campus/.env` 작성 (`.env.example` 참고)
+  3. Jenkins 에 `campus` Pipeline job (Script Path `campus/Jenkinsfile`) 만들고 실행 → `restart/nginx`
+  4. Keycloak `dlab` realm 에 `강사` 그룹이 없으면 만들기 (없으면 관리자만 들어감)
+- 백업: 학생 개인정보가 있으므로 `docker exec postgres pg_dump -U admin -n campus bonui` 를 정기적으로 (아직 자동화 안 됨)
 
 ## slideshow
 
@@ -66,7 +81,7 @@
 - 로그인 쿠키 `_dlab_sso` 는 `.dlab.coding` 전체에 공유 → 한 번 로그인하면 보호된 사이트 모두 통과
 - nginx 에서 사이트별로 켬: server 에 `include .../sso/server.inc;`, location 에 `sso/require.inc` (로그인한 누구나)
   또는 `sso/require-admin.inc` (Keycloak `관리자` 그룹만, 그룹 이름은 `server.inc` 에 URL 인코딩으로 들어 있음)
-  - 지금 보호: signage(관리자만)
+  - 지금 보호: signage(관리자만), campus(관리자·강사, `sso/require-staff.inc`)
   - 보호하지 않음: www(`default.conf`)·slideshow (누구나), scratch(학생용), wiki·wikijs·jenkins(각자 OIDC 로 연결 예정), dns, login
 - 보호된 사이트의 예전 주소 `<이름>.coding` 은 dlab 주소로 301 (쿠키가 안 붙어 로그인이 반복되므로)
 - oauth2-proxy 가 꺼져 있으면 보호된 사이트는 500

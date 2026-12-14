@@ -46,6 +46,19 @@ location = /oauth2/auth-admin {
     proxy_buffers 4 256k;
 }
 
+# 로그인 + 관리자 또는 강사 그룹 확인 (원생 관리 등 학생 개인정보를 다루는 사이트)
+location = /oauth2/auth-staff {
+    internal;
+    set $oauth2 http://oauth2-proxy:4180;
+    proxy_pass $oauth2/oauth2/auth?allowed_groups=%EA%B4%80%EB%A6%AC%EC%9E%90,%EA%B0%95%EC%82%AC;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffer_size 128k;
+    proxy_buffers 4 256k;
+}
+
 location @sso_login {
     return 302 http://auth.dlab.coding/oauth2/start?rd=$scheme://$host$request_uri;
 }

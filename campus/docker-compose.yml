@@ -1,0 +1,25 @@
+services:
+  campus:
+    # 원생 관리 (이후 학생 로그인·포인트·학습까지 같은 서비스로 늘어남)
+    # 이미지 빌드: bonui-campus 소스 위치 (기본: docker 폴더와 같은 위치의 bonui-campus)
+    #   다른 곳에 있으면 .env 에 CAMPUS_SRC=/경로/bonui-campus
+    build:
+      context: ${CAMPUS_SRC:-../../bonui-campus}
+    image: campus:latest
+    container_name: campus
+    restart: unless-stopped
+
+    environment:
+      TZ: "Asia/Seoul"
+      # postgres 공용 DB bonui 안의 campus 스키마 (만드는 방법은 CLAUDE.md). 비밀번호는 .env
+      CAMPUS_DATABASE_URL: postgresql+psycopg://campus:${CAMPUS_DB_PASSWORD}@postgres:5432/bonui
+      CAMPUS_DB_SCHEMA: campus
+
+    # 포트는 열지 않음: 학생 개인정보가 있어서 반드시 nginx(로그인 확인)를 거쳐야 함
+    #   web(nginx) 이 bonui_net 에서 http://campus:8800 으로 접근
+    networks:
+      - bonui_net
+
+networks:
+  bonui_net:
+    external: true

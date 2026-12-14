@@ -1,0 +1,18 @@
+pipeline {
+  agent any
+  options { disableConcurrentBuilds() }
+  stages {
+    stage('Checkout') {
+      steps { dir('app') { git url: 'https://github.com/coding-suji/bonui-campus.git', branch: 'main', credentialsId: 'github' } }
+    }
+    stage('Deploy') {
+      steps {
+        sh '''
+          CAMPUS_SRC="$WORKSPACE/app" \
+            docker compose -f /home/dhhong/docker/campus/docker-compose.yml up -d --build
+          docker image prune -f
+        '''
+      }
+    }
+  }
+}
