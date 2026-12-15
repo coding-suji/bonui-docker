@@ -1,0 +1,27 @@
+services:
+  taja:
+    # 타자 연습 (학생용). 학생 로그인·포인트는 campus 내부 API
+    # 이미지 빌드: bonui-taja 소스 위치 (기본: docker 폴더와 같은 위치의 bonui-taja)
+    build:
+      context: ${TAJA_SRC:-../../bonui-taja}
+    image: taja:latest
+    container_name: taja
+    restart: unless-stopped
+
+    environment:
+      TZ: "Asia/Seoul"
+      # postgres 공용 DB bonui 안의 taja 스키마 (만드는 방법은 CLAUDE.md). 비밀번호는 .env
+      TAJA_DATABASE_URL: postgresql+psycopg://taja:${TAJA_DB_PASSWORD}@postgres:5432/bonui
+      TAJA_DB_SCHEMA: taja
+      TAJA_CAMPUS_URL: http://campus:8800
+      TAJA_SERVICE_TOKEN: ${TAJA_SERVICE_TOKEN}
+      # 학생 로그인 쿠키를 다른 학생용 서비스와 같이 씀
+      TAJA_COOKIE_DOMAIN: .dlab.coding
+
+    # 포트는 열지 않음: web(nginx) 이 bonui_net 에서 http://taja:8810 으로 접근
+    networks:
+      - bonui_net
+
+networks:
+  bonui_net:
+    external: true

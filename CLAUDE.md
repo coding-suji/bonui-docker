@@ -14,13 +14,13 @@
     (예전 `<이름>.coding` 은 옮기는 동안만 같이 받음. 다 옮기면 지우기)
   - 프록시 대상은 컨테이너 이름(`http://jenkins:8080`, `http://slideshow:8765`) 또는 `172.16.0.2:<포트>`
 - `Jenkinsfile.restart` = Jenkins 폴더 **restart** 의 job 들이 같이 쓰는 재시작 파이프라인 (수동 실행)
-  - job 이름이 대상: `all` 또는 서비스 폴더 이름 (`db`, `dns`, `login`, `auth`, `campus`, `mediawiki`, `wiki.js`, `scratch`, `slideshow`, `signage`, `nginx`)
+  - job 이름이 대상: `all` 또는 서비스 폴더 이름 (`db`, `dns`, `login`, `auth`, `campus`, `taja`, `mediawiki`, `wiki.js`, `scratch`, `slideshow`, `signage`, `nginx`)
   - 서버 `~/docker` 를 job 이 받은 최신본으로 fast-forward 한 뒤 `docker compose up -d --force-recreate --no-build`
   - 새 서비스를 추가하면 이 파일의 `ALL` 목록과 restart 폴더에 같은 이름의 job 추가
 - `dns/` = technitium DNS (`dns.dlab.coding`) — `*.dlab.coding` 레코드 관리
 - 주소는 모두 `*.dlab.coding` (`*.coding` 바로 아래가 아님): 브라우저가 `.coding` 을 `.com` 같은 최상위로 보기 때문에,
   한 단계 내려야 모든 서비스가 같은 사이트가 됨 → 로그인 쿠키 공유(SSO), bonui iframe 안에서도 로그인 유지
-- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), auth(oauth2-proxy), campus(원생 관리), slideshow, signage
+- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), auth(oauth2-proxy), campus(원생 관리·포인트), taja(타자 연습), slideshow, signage
 
 ## 새 서비스 추가
 
@@ -43,6 +43,21 @@
   3. Jenkins 에 `campus` Pipeline job (Script Path `campus/Jenkinsfile`) 만들고 실행 → `restart/nginx`
   4. Keycloak `dlab` realm 에 `강사` 그룹이 없으면 만들기 (없으면 관리자만 들어감)
 - 백업: 학생 개인정보가 있으므로 `docker exec postgres pg_dump -U admin -n campus bonui` 를 정기적으로 (아직 자동화 안 됨)
+- 학원 공용 **포인트**와 **학생 로그인**(이름 + 로그인 번호)도 campus 가 맡음. 학생용 서비스는 bonui_net 에서 `http://campus:8800/api/internal/…` 를
+  `X-Service-Token` (= `CAMPUS_SERVICE_TOKEN`) 으로 부름. nginx 는 `campus.dlab.coding/api/internal/` 을 막음
+- `CAMPUS_REQUIRE_STAFF=1`: nginx 를 거치지 않은 요청(다른 컨테이너)은 직원용 API 를 못 씀
+
+## taja (타자 연습, 학생용)
+
+- 이미지는 `../../bonui-taja` 에서 빌드, Jenkins `taja` job (`taja/Jenkinsfile`)
+- 주소 `http://taja.dlab.coding` — Keycloak 로그인 없음. 학생은 이름 + 로그인 번호로 로그인 (campus 가 확인, 쿠키 `dlab_student` 는 `.dlab.coding`)
+- 포인트는 campus 공용 원장에 줌 (`source=typing`). 기록은 postgres 공용 DB `bonui` 의 **`taja` 스키마**
+- 처음 한 번
+  1. DB: `docker exec -it postgres psql -U admin -d bonui` 에서
+     `CREATE USER taja WITH PASSWORD '<비밀번호>';` → `CREATE SCHEMA taja AUTHORIZATION taja;`
+  2. 토큰 하나 만들기 `openssl rand -hex 32` → `campus/.env` 의 `CAMPUS_SERVICE_TOKEN`, `taja/.env` 의 `TAJA_SERVICE_TOKEN` 에 같은 값
+  3. `taja/.env` 작성 (`.env.example` 참고) → Jenkins `campus` 다시 실행(토큰 반영) → `taja` job 만들고 실행 → `restart/nginx`
+  4. DNS(technitium)에 `taja.dlab.coding` 추가 (다른 `*.dlab.coding` 과 같은 서버 주소)
 
 ## slideshow
 
