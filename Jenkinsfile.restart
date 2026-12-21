@@ -37,6 +37,8 @@ pipeline {
       steps {
         script {
           def picked = params.all ? ALL : ALL.findAll { params[it] }
+          // 왼쪽 빌드 기록에 고른 대상이 보이게 (#5 learn, nginx)
+          currentBuild.displayName = "#${env.BUILD_NUMBER} " + (params.all ? 'all' : (picked ? picked.join(', ') : '(선택 없음)'))
           if (!picked) {
             error "다시 시작할 서비스를 하나 이상 체크하세요 (Build with Parameters)"
           }

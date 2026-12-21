@@ -38,6 +38,8 @@ pipeline {
       steps {
         script {
           def picked = APPS.findAll { params.all || params[it.name] }.collect { it.name }
+          // 왼쪽 빌드 기록에 고른 대상이 보이게 (#5 learn, nginx)
+          currentBuild.displayName = "#${env.BUILD_NUMBER} " + (params.all ? 'all' : (picked ? picked.join(', ') : '(선택 없음)'))
           if (!picked) {
             error "배포할 앱을 하나 이상 체크하세요 (Build with Parameters)"
           }
