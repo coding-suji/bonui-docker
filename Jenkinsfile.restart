@@ -1,8 +1,10 @@
-// bonui-docker 컨테이너 재시작 — Jenkins 폴더 "restart" 안의 job 들이 모두 이 파일을 씀 (수동 실행)
+// bonui-docker 컨테이너 재시작 — Jenkins 폴더 "restart services" 의 job 하나 (수동 실행)
 //
-//   job 이름 = 대상
+//   "Build with Parameters" 에서 다시 시작할 서비스를 체크
 //     all            전체 (아래 ALL 순서대로)
-//     db, dns, ...   서비스 폴더 이름 하나 (container_name 이 아니라 폴더 이름)
+//     db, dns, ...   서비스 폴더 이름 (container_name 이 아니라 폴더 이름)
+//   여러 개를 체크해도 체크한 순서가 아니라 ALL 순서대로 (DB 먼저, nginx 마지막)
+//   파라미터는 이 파일이 한 번 실행돼야 Jenkins 에 등록됨: 고친 뒤 첫 실행은 체크 없이 멈춤
 //
 //   1) 서버 ~/docker 를 이 job 이 받은 bonui-docker 최신본으로 맞춤
 //      fast-forward 만 함: 서버에서 고친 파일과 겹치거나 서버에만 있는 커밋이 있으면 멈춤
@@ -18,16 +20,27 @@ def DOCKER_DIR = '/home/dhhong/docker'
 //   jenkins 는 자기 자신이라 제외, bonui/ 는 동작하지 않는 설정이라 제외 (CLAUDE.md 알려진 문제)
 def ALL = ['db', 'dns', 'login', 'auth', 'campus', 'taja', 'learn', 'mediawiki', 'wiki.js', 'scratch', 'slideshow', 'signage', 'nginx']
 
+// 체크박스는 ALL 에서 만듦 (declarative parameters 는 반복문을 못 써서 properties 로)
+// 동시 실행 막기도 여기서: declarative options 와 섞으면 서로 덮어쓸 수 있음
+properties([
+  disableConcurrentBuilds(),
+  parameters(
+    [booleanParam(name: 'all', defaultValue: false, description: '전체 (DB 먼저, nginx 마지막)')] +
+    ALL.collect { booleanParam(name: it, defaultValue: false) }
+  ),
+])
+
 pipeline {
   agent any
-  options { disableConcurrentBuilds() }
   stages {
     stage('Check target') {
       steps {
         script {
-          if (env.JOB_BASE_NAME != 'all' && !ALL.contains(env.JOB_BASE_NAME)) {
-            error "job 이름이 대상이어야 합니다: all 또는 ${ALL.join(', ')} (지금: ${env.JOB_BASE_NAME})"
+          def picked = params.all ? ALL : ALL.findAll { params[it] }
+          if (!picked) {
+            error "다시 시작할 서비스를 하나 이상 체크하세요 (Build with Parameters)"
           }
+          echo "다시 시작: ${picked.join(', ')}"
         }
       }
     }
@@ -45,7 +58,7 @@ pipeline {
     stage('Restart') {
       steps {
         script {
-          def targets = env.JOB_BASE_NAME == 'all' ? ALL : [env.JOB_BASE_NAME]
+          def targets = params.all ? ALL : ALL.findAll { params[it] }
           def failed = []
           for (svc in targets) {
             stage(svc) {
