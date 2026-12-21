@@ -13,7 +13,13 @@
   - `conf.d/<이름>.dlab.coding.conf` 서비스마다 `server_name <이름>.dlab.coding <이름>.coding`
     (예전 `<이름>.coding` 은 옮기는 동안만 같이 받음. 다 옮기면 지우기)
   - 프록시 대상은 컨테이너 이름(`http://jenkins:8080`, `http://slideshow:8765`) 또는 `172.16.0.2:<포트>`
-- `Jenkinsfile.restart` = Jenkins 폴더 **restart services** 의 job `restart` 하나가 쓰는 재시작 파이프라인 (수동 실행)
+- Jenkins job 은 최상위에 두 개뿐 (폴더 없음, 둘 다 bonui-docker `main` 에서 Pipeline script 를 읽음, 수동 실행)
+  - **build** (`Jenkinsfile.build`) = 앱 소스 배포. 체크한 앱의 GitHub 저장소를 받아 이미지 빌드·컨테이너 교체
+    - 체크박스: `campus`, `taja`, `learn`, `signage`, `slideshow`, `web`(bonui-web → `nginx/www`)
+    - 새 앱은 이 파일의 `APPS` 에 추가 (저장소, compose 의 소스 경로 변수)
+  - **restart** (`Jenkinsfile.restart`) = 설정(.env·compose)만 바뀐 서비스 재시작. 이미지는 새로 빌드하지 않음
+    - 이미지가 없는 새 앱은 build 를 먼저 (restart 만 하면 `No such image`)
+- `Jenkinsfile.restart` = restart job 의 재시작 파이프라인
   - "Build with Parameters" 에서 대상 체크: `all` 또는 서비스 폴더 이름 (`db`, `dns`, `login`, `auth`, `campus`, `taja`, `learn`, `mediawiki`, `wiki.js`, `scratch`, `slideshow`, `signage`, `nginx`)
   - 여러 개 체크 가능, 순서는 `ALL` 순서 (DB 먼저, nginx 마지막). 아무것도 안 체크하면 멈춤
   - 서버 `~/docker` 를 job 이 받은 최신본으로 fast-forward 한 뒤 `docker compose up -d --force-recreate --no-build`
@@ -28,11 +34,12 @@
 1. `<이름>/docker-compose.yml` (위 패턴)
 2. `nginx/conf.d/<이름>.dlab.coding.conf`
 3. DNS: `*.dlab.coding` 와일드카드 레코드가 있으면 따로 할 일 없음
-4. `Jenkinsfile.restart` 의 `ALL` 에 추가 → Jenkins restart job 을 한 번 실행(새 체크박스 등록) → `<이름>` 과 `nginx` 체크해서 실행
+4. `Jenkinsfile.restart` 의 `ALL` 에 추가 (소스를 빌드하는 앱이면 `Jenkinsfile.build` 의 `APPS` 에도) → 커밋·push
+5. Jenkins build·restart 를 체크 없이 한 번씩 실행(새 체크박스 등록) → 앱이면 build 에서 `<이름>`, 아니면 restart 에서 `<이름>` → restart 에서 `nginx`
 
 ## campus (원생 관리)
 
-- 이미지는 `../../bonui-campus` (서버: `/home/dhhong/bonui-campus`) 에서 빌드, 소스 배포는 Jenkins `campus` job (`campus/Jenkinsfile`)
+- 이미지는 `../../bonui-campus` (서버: `/home/dhhong/bonui-campus`) 에서 빌드, 소스 배포는 Jenkins build(`campus` 체크)
 - 주소 `http://campus.dlab.coding`, 컨테이너 `campus` (bonui_net, 포트 안 엶 — 학생 개인정보라 nginx 로그인 확인을 반드시 거침)
 - nginx 는 `sso/require-staff.inc` (Keycloak `관리자`·`강사` 그룹) + 사용자 이름을 `X-Auth-Request-Preferred-Username` 로 넘김 → 앱의 변경 기록 '누가'
 - DB 는 postgres 공용 DB `bonui` 안의 **`campus` 스키마** (사용자 `campus` 는 이 스키마만 씀). 앱이 시작할 때 구조를 최신으로 맞춤 (alembic)
@@ -41,7 +48,7 @@
      `docker exec -it postgres psql -U admin -d bonui` 에서
      `CREATE USER campus WITH PASSWORD '<비밀번호>';` → `CREATE SCHEMA campus AUTHORIZATION campus;`
   2. `campus/.env` 작성 (`.env.example` 참고)
-  3. Jenkins 에 `campus` Pipeline job (Script Path `campus/Jenkinsfile`) 만들고 실행 → restart(`nginx` 체크)
+  3. Jenkins build(`campus` 체크) → restart(`nginx` 체크)
   4. Keycloak `dlab` realm 에 `강사` 그룹이 없으면 만들기 (없으면 관리자만 들어감)
 - 백업: 학생 개인정보가 있으므로 `docker exec postgres pg_dump -U admin -n campus bonui` 를 정기적으로 (아직 자동화 안 됨)
 - 학원 공용 **포인트**와 **학생 로그인**(이름 + 로그인 번호)도 campus 가 맡음. 학생용 서비스는 bonui_net 에서 `http://campus:8800/api/internal/…` 를
@@ -50,19 +57,19 @@
 
 ## taja (타자 연습, 학생용)
 
-- 이미지는 `../../bonui-taja` 에서 빌드, Jenkins `taja` job (`taja/Jenkinsfile`)
+- 이미지는 `../../bonui-taja` 에서 빌드, Jenkins build(`taja` 체크)
 - 주소 `http://taja.dlab.coding` — Keycloak 로그인 없음. 학생은 이름 + 로그인 번호로 로그인 (campus 가 확인, 쿠키 `dlab_student` 는 `.dlab.coding`)
 - 포인트는 campus 공용 원장에 줌 (`source=typing`). 기록은 postgres 공용 DB `bonui` 의 **`taja` 스키마**
 - 처음 한 번
   1. DB: `docker exec -it postgres psql -U admin -d bonui` 에서
      `CREATE USER taja WITH PASSWORD '<비밀번호>';` → `CREATE SCHEMA taja AUTHORIZATION taja;`
   2. 토큰 하나 만들기 `openssl rand -hex 32` → `campus/.env` 의 `CAMPUS_SERVICE_TOKEN`, `taja/.env` 의 `TAJA_SERVICE_TOKEN` 에 같은 값
-  3. `taja/.env` 작성 (`.env.example` 참고) → Jenkins `campus` 다시 실행(토큰 반영) → `taja` job 만들고 실행 → restart(`nginx` 체크)
+  3. `taja/.env` 작성 (`.env.example` 참고) → Jenkins build(`campus`·`taja` 체크, campus 는 토큰 반영) → restart(`nginx` 체크)
   4. DNS(technitium)에 `taja.dlab.coding` 추가 (다른 `*.dlab.coding` 과 같은 서버 주소)
 
 ## learn (코딩 교실, 학생 + 튜터)
 
-- 이미지는 `../../bonui-learn` 에서 빌드 (앱 `Dockerfile`, 실행기 `runner/Dockerfile`), Jenkins `learn` job (`learn/Jenkinsfile`)
+- 이미지는 `../../bonui-learn` 에서 빌드 (앱 `Dockerfile`, 실행기 `runner/Dockerfile`), Jenkins build(`learn` 체크)
 - 주소 `http://learn.dlab.coding` — 학생은 타자 연습과 같은 로그인, 튜터 화면 `/teach/` 는 Keycloak 관리자·강사 그룹
 - 컨테이너 둘: `learn`(bonui_net + learn_run) 과 `learn-runner`(학생 코드 실행, **learn_run 내부 네트워크에만** → 인터넷·DB·campus 와 끊김,
   read_only, cap_drop ALL, 메모리·CPU·프로세스 제한)
@@ -72,7 +79,7 @@
 - 처음 한 번
   1. DB: `CREATE USER learn WITH PASSWORD '<비밀번호>';` → `CREATE SCHEMA learn AUTHORIZATION learn;`
   2. `learn/.env` 작성 (`.env.example`): `LEARN_SERVICE_TOKEN` = campus 의 `CAMPUS_SERVICE_TOKEN`, `RUNNER_TOKEN` 은 새로 (`openssl rand -hex 24`)
-  3. campus 를 먼저 새 버전으로 (내부 API `classes`·`classes/{id}/students`·`points/adjust` 가 필요) → Jenkins `learn` job 만들고 실행 → restart(`nginx` 체크)
+  3. campus 를 먼저 새 버전으로 (내부 API `classes`·`classes/{id}/students`·`points/adjust` 가 필요) → Jenkins build(`learn` 체크) → restart(`nginx` 체크)
   4. DNS 에 `learn.dlab.coding` 추가, `Jenkinsfile.restart` 의 `ALL` 에 `learn`
 
 ## slideshow
