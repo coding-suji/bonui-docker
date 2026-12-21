@@ -1,6 +1,6 @@
 // 앱 소스 배포 — Jenkins 최상위 job "build" (수동 실행)
 //
-//   "Build with Parameters" 에서 배포할 앱을 체크 (여러 개 가능)
+//   "Build with Parameters" 에서 배포할 앱을 체크 (여러 개 가능, all = 전체)
 //   체크한 순서가 아니라 아래 APPS 순서대로: campus 먼저 (taja·learn 이 campus 내부 API 를 씀)
 //   하나가 실패해도 나머지는 계속하고, 끝에 실패한 목록을 보여 줌
 //   파라미터는 이 파일이 한 번 실행돼야 Jenkins 에 등록됨: 고친 뒤 첫 실행은 체크 없이 멈춤
@@ -25,7 +25,10 @@ def APPS = [
 // 동시 실행 막기도 여기서: declarative options 와 섞으면 서로 덮어쓸 수 있음
 properties([
   disableConcurrentBuilds(),
-  parameters(APPS.collect { booleanParam(name: it.name, defaultValue: false, description: "coding-suji/${it.repo}") }),
+  parameters(
+    [booleanParam(name: 'all', defaultValue: false, description: '전체 (campus 먼저)')] +
+    APPS.collect { booleanParam(name: it.name, defaultValue: false, description: "coding-suji/${it.repo}") }
+  ),
 ])
 
 pipeline {
@@ -34,7 +37,7 @@ pipeline {
     stage('Check target') {
       steps {
         script {
-          def picked = APPS.findAll { params[it.name] }.collect { it.name }
+          def picked = APPS.findAll { params.all || params[it.name] }.collect { it.name }
           if (!picked) {
             error "배포할 앱을 하나 이상 체크하세요 (Build with Parameters)"
           }
@@ -47,7 +50,7 @@ pipeline {
       steps {
         script {
           def failed = []
-          for (app in APPS.findAll { params[it.name] }) {
+          for (app in APPS.findAll { params.all || params[it.name] }) {
             stage(app.name) {
               try {
                 dir("src/${app.name}") {

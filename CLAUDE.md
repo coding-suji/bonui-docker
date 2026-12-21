@@ -15,7 +15,7 @@
   - 프록시 대상은 컨테이너 이름(`http://jenkins:8080`, `http://slideshow:8765`) 또는 `172.16.0.2:<포트>`
 - Jenkins job 은 최상위에 두 개뿐 (폴더 없음, 둘 다 bonui-docker `main` 에서 Pipeline script 를 읽음, 수동 실행)
   - **build** (`Jenkinsfile.build`) = 앱 소스 배포. 체크한 앱의 GitHub 저장소를 받아 이미지 빌드·컨테이너 교체
-    - 체크박스: `campus`, `taja`, `learn`, `signage`, `slideshow`, `web`(bonui-web → `nginx/www`)
+    - 체크박스: `all`(전체), `campus`, `taja`, `learn`, `signage`, `slideshow`, `web`(bonui-web → `nginx/www`)
     - 새 앱은 이 파일의 `APPS` 에 추가 (저장소, compose 의 소스 경로 변수)
   - **restart** (`Jenkinsfile.restart`) = 설정(.env·compose)만 바뀐 서비스 재시작. 이미지는 새로 빌드하지 않음
     - 이미지가 없는 새 앱은 build 를 먼저 (restart 만 하면 `No such image`)
