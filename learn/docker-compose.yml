@@ -1,0 +1,59 @@
+services:
+  learn:
+    # 코딩 교실 (학생 + 튜터). 학생 로그인·반·포인트는 campus 내부 API, 코드 실행은 learn-runner
+    build:
+      context: ${LEARN_SRC:-../../bonui-learn}
+    image: learn:latest
+    container_name: learn
+    restart: unless-stopped
+
+    environment:
+      TZ: "Asia/Seoul"
+      # postgres 공용 DB bonui 안의 learn 스키마 (만드는 방법은 CLAUDE.md). 비밀번호는 .env
+      LEARN_DATABASE_URL: postgresql+psycopg://learn:${LEARN_DB_PASSWORD}@postgres:5432/bonui
+      LEARN_DB_SCHEMA: learn
+      LEARN_CAMPUS_URL: http://campus:8800
+      LEARN_SERVICE_TOKEN: ${LEARN_SERVICE_TOKEN}
+      LEARN_RUNNER_URL: http://learn-runner:8840
+      LEARN_RUNNER_TOKEN: ${RUNNER_TOKEN}
+      # 학생 로그인 쿠키를 타자 연습과 같이 씀
+      LEARN_COOKIE_DOMAIN: .dlab.coding
+      LEARN_DATA_DIR: /data
+      # 튜터 헤더는 nginx(web 컨테이너)가 보낸 것만 믿음 (실행기 쪽에서 꾸민 헤더 막기)
+      LEARN_STAFF_FROM: web
+
+    volumes:
+      - ./data:/data    # 올린 PDF·그림 (백업 대상)
+
+    # 포트는 열지 않음: web(nginx) 이 bonui_net 에서 http://learn:8830 으로 접근
+    networks:
+      - bonui_net
+      - learn_run
+
+  learn-runner:
+    # 학생 코드 실행기. 인터넷·다른 서비스와 끊긴 learn_run 에만 연결
+    build:
+      context: ${LEARN_SRC:-../../bonui-learn}
+      dockerfile: runner/Dockerfile
+    image: learn-runner:latest
+    container_name: learn-runner
+    restart: unless-stopped
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN}
+      RUNNER_MAX_JOBS: "4"
+    networks:
+      - learn_run
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+
+networks:
+  bonui_net:
+    external: true
+  learn_run:
+    internal: true

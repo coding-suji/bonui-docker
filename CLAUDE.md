@@ -14,13 +14,13 @@
     (예전 `<이름>.coding` 은 옮기는 동안만 같이 받음. 다 옮기면 지우기)
   - 프록시 대상은 컨테이너 이름(`http://jenkins:8080`, `http://slideshow:8765`) 또는 `172.16.0.2:<포트>`
 - `Jenkinsfile.restart` = Jenkins 폴더 **restart** 의 job 들이 같이 쓰는 재시작 파이프라인 (수동 실행)
-  - job 이름이 대상: `all` 또는 서비스 폴더 이름 (`db`, `dns`, `login`, `auth`, `campus`, `taja`, `mediawiki`, `wiki.js`, `scratch`, `slideshow`, `signage`, `nginx`)
+  - job 이름이 대상: `all` 또는 서비스 폴더 이름 (`db`, `dns`, `login`, `auth`, `campus`, `taja`, `learn`, `mediawiki`, `wiki.js`, `scratch`, `slideshow`, `signage`, `nginx`)
   - 서버 `~/docker` 를 job 이 받은 최신본으로 fast-forward 한 뒤 `docker compose up -d --force-recreate --no-build`
   - 새 서비스를 추가하면 이 파일의 `ALL` 목록과 restart 폴더에 같은 이름의 job 추가
 - `dns/` = technitium DNS (`dns.dlab.coding`) — `*.dlab.coding` 레코드 관리
 - 주소는 모두 `*.dlab.coding` (`*.coding` 바로 아래가 아님): 브라우저가 `.coding` 을 `.com` 같은 최상위로 보기 때문에,
   한 단계 내려야 모든 서비스가 같은 사이트가 됨 → 로그인 쿠키 공유(SSO), bonui iframe 안에서도 로그인 유지
-- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), auth(oauth2-proxy), campus(원생 관리·포인트), taja(타자 연습), slideshow, signage
+- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), auth(oauth2-proxy), campus(원생 관리·포인트), taja(타자 연습), learn·learn-runner(코딩 교실), slideshow, signage
 
 ## 새 서비스 추가
 
@@ -58,6 +58,21 @@
   2. 토큰 하나 만들기 `openssl rand -hex 32` → `campus/.env` 의 `CAMPUS_SERVICE_TOKEN`, `taja/.env` 의 `TAJA_SERVICE_TOKEN` 에 같은 값
   3. `taja/.env` 작성 (`.env.example` 참고) → Jenkins `campus` 다시 실행(토큰 반영) → `taja` job 만들고 실행 → `restart/nginx`
   4. DNS(technitium)에 `taja.dlab.coding` 추가 (다른 `*.dlab.coding` 과 같은 서버 주소)
+
+## learn (코딩 교실, 학생 + 튜터)
+
+- 이미지는 `../../bonui-learn` 에서 빌드 (앱 `Dockerfile`, 실행기 `runner/Dockerfile`), Jenkins `learn` job (`learn/Jenkinsfile`)
+- 주소 `http://learn.dlab.coding` — 학생은 타자 연습과 같은 로그인, 튜터 화면 `/teach/` 는 Keycloak 관리자·강사 그룹
+- 컨테이너 둘: `learn`(bonui_net + learn_run) 과 `learn-runner`(학생 코드 실행, **learn_run 내부 네트워크에만** → 인터넷·DB·campus 와 끊김,
+  read_only, cap_drop ALL, 메모리·CPU·프로세스 제한)
+- 앱은 튜터 헤더(`X-Auth-Request-*`)를 `LEARN_STAFF_FROM=web`(nginx 컨테이너)에서 온 것만 믿음 — 실행기 쪽에서 꾸민 헤더를 막음
+- nginx `learn.dlab.coding.conf`: `/teach`·`/api/teach` 만 SSO, `/` 는 튜터 헤더를 비움, 실시간은 WebSocket(`/api/ws`, `/api/teach/ws`)
+- 포인트는 campus 공용 원장 (`source=learn`), 기록은 postgres `bonui` 의 **`learn` 스키마**, 올린 파일은 `learn/data/`
+- 처음 한 번
+  1. DB: `CREATE USER learn WITH PASSWORD '<비밀번호>';` → `CREATE SCHEMA learn AUTHORIZATION learn;`
+  2. `learn/.env` 작성 (`.env.example`): `LEARN_SERVICE_TOKEN` = campus 의 `CAMPUS_SERVICE_TOKEN`, `RUNNER_TOKEN` 은 새로 (`openssl rand -hex 24`)
+  3. campus 를 먼저 새 버전으로 (내부 API `classes`·`classes/{id}/students`·`points/adjust` 가 필요) → Jenkins `learn` job 만들고 실행 → `restart/nginx`
+  4. DNS 에 `learn.dlab.coding` 추가, `Jenkinsfile.restart` 의 `ALL` 과 restart 폴더에 `learn`
 
 ## slideshow
 
