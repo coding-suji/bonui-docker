@@ -15,19 +15,19 @@
   - 프록시 대상은 컨테이너 이름(`http://jenkins:8080`, `http://slideshow:8765`) 또는 `172.16.0.2:<포트>`
 - Jenkins job 은 최상위에 두 개뿐 (폴더 없음, 둘 다 bonui-docker `main` 에서 Pipeline script 를 읽음, 수동 실행)
   - **build** (`Jenkinsfile.build`) = 앱 소스 배포. 체크한 앱의 GitHub 저장소를 받아 이미지 빌드·컨테이너 교체
-    - 체크박스: `all`(전체), `campus`, `taja`, `learn`, `signage`, `slideshow`, `web`(bonui-web → `nginx/www`)
+    - 체크박스: `all`(전체), `campus`, `taja`, `learn`, `entry`, `signage`, `slideshow`, `web`(bonui-web → `nginx/www`)
     - 새 앱은 이 파일의 `APPS` 에 추가 (저장소, compose 의 소스 경로 변수)
   - **restart** (`Jenkinsfile.restart`) = 설정(.env·compose)만 바뀐 서비스 재시작. 이미지는 새로 빌드하지 않음
     - 이미지가 없는 새 앱은 build 를 먼저 (restart 만 하면 `No such image`)
 - `Jenkinsfile.restart` = restart job 의 재시작 파이프라인
-  - "Build with Parameters" 에서 대상 체크: `all` 또는 서비스 폴더 이름 (`db`, `dns`, `login`, `auth`, `campus`, `taja`, `learn`, `mediawiki`, `wiki.js`, `scratch`, `slideshow`, `signage`, `nginx`)
+  - "Build with Parameters" 에서 대상 체크: `all` 또는 서비스 폴더 이름 (`db`, `dns`, `login`, `auth`, `campus`, `taja`, `learn`, `entry`, `mediawiki`, `wiki.js`, `scratch`, `slideshow`, `signage`, `nginx`)
   - 여러 개 체크 가능, 순서는 `ALL` 순서 (DB 먼저, nginx 마지막). 아무것도 안 체크하면 멈춤
   - 서버 `~/docker` 를 job 이 받은 최신본으로 fast-forward 한 뒤 `docker compose up -d --force-recreate --no-build`
   - 새 서비스를 추가하면 이 파일의 `ALL` 목록에만 추가 (체크박스가 자동으로 생김, 반영은 다음 실행부터)
 - `dns/` = technitium DNS (`dns.dlab.coding`) — `*.dlab.coding` 레코드 관리
 - 주소는 모두 `*.dlab.coding` (`*.coding` 바로 아래가 아님): 브라우저가 `.coding` 을 `.com` 같은 최상위로 보기 때문에,
   한 단계 내려야 모든 서비스가 같은 사이트가 됨 → 로그인 쿠키 공유(SSO), bonui iframe 안에서도 로그인 유지
-- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), auth(oauth2-proxy), campus(원생 관리·포인트), taja(타자 연습), learn·learn-runner(코딩 교실), slideshow, signage
+- 서비스: web, dns, db(postgres), wiki.js, mediawiki, jenkins, scratch, login(keycloak), auth(oauth2-proxy), campus(원생 관리·포인트), taja(타자 연습), learn·learn-runner(코딩 교실), entry(엔트리 편집기), slideshow, signage
 
 ## 새 서비스 추가
 
@@ -85,14 +85,14 @@
 
 ## entry (엔트리 편집기, learn 의 단계별 미션)
 
-- 이미지는 `../../bonui-entry` 에서 빌드. 엔트리 원본을 받아 파일만 내주는 nginx (학생 정보·DB·로그인 없음)
+- 이미지는 `../../bonui-entry` 에서 빌드, Jenkins build(`entry` 체크). 엔트리 원본을 받아 파일만 내주는 nginx (학생 정보·DB·로그인 없음)
 - 주소 `http://entry.dlab.coding` — 학생 브라우저가 learn 화면 안에서 엶. learn 의 `LEARN_ENTRY_URL` 기본값이 이 주소라 따로 적지 않아도 됨
 - 학생이 만든 그림·소리 때문에 nginx `learn.dlab.coding.conf` 의 `/api/items/번호/mission/file` 만 6m
 - 처음 한 번 (아직 안 함)
-  1. `bonui-entry` 를 GitHub 에 올리고 `Jenkinsfile.build` 의 `APPS` 에 `entry`(`ENTRY_SRC`), `Jenkinsfile.restart` 의 `ALL` 에 `entry` 추가
-     (저장소가 생기기 전에 넣으면 `all` 배포가 실패함)
-  2. DNS(technitium)에 `entry.dlab.coding` 추가 (다른 `*.dlab.coding` 과 같은 서버 주소)
-  3. Jenkins build(`entry`·`learn` 체크) → restart(`nginx` 체크)
+  1. DNS(technitium)에 `entry.dlab.coding` 추가 (다른 `*.dlab.coding` 과 같은 서버 주소)
+  2. Jenkins build 를 체크 없이 한 번 실행 (일부러 멈춤, `entry` 체크박스가 생김)
+  3. restart(`nginx` 체크) — 서버 `~/docker` 를 최신으로 받는 것은 restart 뿐이라 build 보다 먼저. entry 가 아직 없어도 nginx 는 뜸
+  4. build(`entry`·`learn` 체크)
 
 ## slideshow
 

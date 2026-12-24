@@ -16,6 +16,7 @@ def APPS = [
   [name: 'campus',    repo: 'bonui-campus',    src: 'CAMPUS_SRC'],
   [name: 'taja',      repo: 'bonui-taja',      src: 'TAJA_SRC'],
   [name: 'learn',     repo: 'bonui-learn',     src: 'LEARN_SRC'],
+  [name: 'entry',     repo: 'bonui-entry',     src: 'ENTRY_SRC'],
   [name: 'signage',   repo: 'signage',         src: 'SIGNAGE_SRC'],
   [name: 'slideshow', repo: 'slideshow-maker', src: 'SLIDESHOW_SRC'],
   [name: 'web',       repo: 'bonui-web'],
