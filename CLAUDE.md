@@ -76,7 +76,8 @@
   read_only, cap_drop ALL, 메모리·CPU·프로세스 제한)
 - 앱은 튜터 헤더(`X-Auth-Request-*`)를 `LEARN_STAFF_FROM=web`(nginx 컨테이너)에서 온 것만 믿음 — 실행기 쪽에서 꾸민 헤더를 막음
 - nginx `learn.dlab.coding.conf`: `/teach`·`/api/teach` 만 SSO, `/` 는 튜터 헤더를 비움, 실시간은 WebSocket(`/api/ws`, `/api/teach/ws`)
-- 포인트는 campus 공용 원장 (`source=learn`), 기록은 postgres `bonui` 의 **`learn` 스키마**, 올린 파일은 `learn/data/`
+- 포인트는 campus 공용 원장 (`source=learn`), 기록은 postgres `bonui` 의 **`learn` 스키마**, 올린 파일은 `learn/data/` (uid 1000 이 쓸 수 있어야 함, **DB 와 함께 백업**)
+- 영상 올리기 때문에 nginx `client_max_body_size 2100m` (튜터만, 학생은 2m). C 과목 때문에 실행기 `/tmp` 는 `exec`
 - 처음 한 번
   1. DB: `CREATE USER learn WITH PASSWORD '<비밀번호>';` → `CREATE SCHEMA learn AUTHORIZATION learn;`
   2. `learn/.env` 작성 (`.env.example`): `LEARN_SERVICE_TOKEN` = campus 의 `CAMPUS_SERVICE_TOKEN`, `RUNNER_TOKEN` 은 새로 (`openssl rand -hex 24`)

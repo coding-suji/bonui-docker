@@ -45,7 +45,8 @@ services:
       - learn_run
     read_only: true
     tmpfs:
-      - /tmp:size=64m,mode=1777
+      # exec: C 코스는 컴파일한 파일을 /tmp 에서 실행 (그래도 읽기 전용 컨테이너·권한 없음·인터넷 없음은 그대로)
+      - /tmp:size=64m,mode=1777,exec
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     pids_limit: 128
