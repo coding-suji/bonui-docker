@@ -17,6 +17,8 @@ services:
       TAJA_SERVICE_TOKEN: ${TAJA_SERVICE_TOKEN}
       # 학생 로그인 쿠키를 다른 학생용 서비스와 같이 씀
       TAJA_COOKIE_DOMAIN: .dlab.coding
+      # 선생님 헤더(X-Auth-Request-*)는 nginx(web) 가 보낸 것만 믿음
+      TAJA_STAFF_FROM: web
 
     # 포트는 열지 않음: web(nginx) 이 bonui_net 에서 http://taja:8810 으로 접근
     networks:

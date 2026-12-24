@@ -58,7 +58,8 @@
 ## taja (타자 연습, 학생용)
 
 - 이미지는 `../../bonui-taja` 에서 빌드, Jenkins build(`taja` 체크)
-- 주소 `http://taja.dlab.coding` — Keycloak 로그인 없음. 학생은 이름 + 로그인 번호로 로그인 (campus 가 확인, 쿠키 `dlab_student` 는 `.dlab.coding`)
+- 선생님 연습 `http://taja.dlab.coding/teach/` 만 SSO(관리자·강사), 기록·포인트에 안 남음. 앱은 튜터 헤더를 `TAJA_STAFF_FROM=web` 에서 온 것만 믿음
+- 주소 `http://taja.dlab.coding` — 학생 화면은 Keycloak 로그인 없음. 학생은 이름 + 로그인 번호로 로그인 (campus 가 확인, 쿠키 `dlab_student` 는 `.dlab.coding`)
 - 포인트는 campus 공용 원장에 줌 (`source=typing`). 기록은 postgres 공용 DB `bonui` 의 **`taja` 스키마**
 - 처음 한 번
   1. DB: `docker exec -it postgres psql -U admin -d bonui` 에서
