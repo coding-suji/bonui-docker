@@ -83,6 +83,17 @@
   3. campus 를 먼저 새 버전으로 (내부 API `classes`·`classes/{id}/students`·`points/adjust` 가 필요) → Jenkins build(`learn` 체크) → restart(`nginx` 체크)
   4. DNS 에 `learn.dlab.coding` 추가, `Jenkinsfile.restart` 의 `ALL` 에 `learn`
 
+## entry (엔트리 편집기, learn 의 단계별 미션)
+
+- 이미지는 `../../bonui-entry` 에서 빌드. 엔트리 원본을 받아 파일만 내주는 nginx (학생 정보·DB·로그인 없음)
+- 주소 `http://entry.dlab.coding` — 학생 브라우저가 learn 화면 안에서 엶. learn 의 `LEARN_ENTRY_URL` 기본값이 이 주소라 따로 적지 않아도 됨
+- 학생이 만든 그림·소리 때문에 nginx `learn.dlab.coding.conf` 의 `/api/items/번호/mission/file` 만 6m
+- 처음 한 번 (아직 안 함)
+  1. `bonui-entry` 를 GitHub 에 올리고 `Jenkinsfile.build` 의 `APPS` 에 `entry`(`ENTRY_SRC`), `Jenkinsfile.restart` 의 `ALL` 에 `entry` 추가
+     (저장소가 생기기 전에 넣으면 `all` 배포가 실패함)
+  2. DNS(technitium)에 `entry.dlab.coding` 추가 (다른 `*.dlab.coding` 과 같은 서버 주소)
+  3. Jenkins build(`entry`·`learn` 체크) → restart(`nginx` 체크)
+
 ## slideshow
 
 - 이미지는 `../../slideshow-maker` (서버: `/home/dhhong/slideshow-maker`) 에서 빌드, 데이터는 `slideshow_data` 볼륨
