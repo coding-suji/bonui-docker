@@ -29,6 +29,14 @@ services:
       OAUTH2_PROXY_OIDC_EMAIL_CLAIM: preferred_username
       OAUTH2_PROXY_INSECURE_OIDC_ALLOW_UNVERIFIED_EMAIL: "true"
       OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+
+      # 로그아웃(/oauth2/sign_out) 때 Keycloak 세션도 끝냄 → 공용 PC 에서 다음 사람이 비밀번호 없이 못 들어감
+      #   oauth2-proxy 가 쿠키를 지우기 전에 이 주소를 서버에서 직접 부름. {id_token} 은 oauth2-proxy 가 채움
+      #   (compose 가 바꾸는 것은 $ 뿐이라 { } 는 그대로 둠)
+      #   실패해도 화면은 로그아웃된 것처럼 보임 → docker logs oauth2-proxy 에서 "backend logout" 확인
+      #   OAUTH2_PROXY_SESSION_COOKIE_MINIMAL 을 켜면 쿠키에 id_token 이 없어 동작하지 않음
+      OAUTH2_PROXY_BACKEND_LOGOUT_URL: "http://login.dlab.coding/realms/dlab/protocol/openid-connect/logout?id_token_hint={id_token}"
+
       # 그룹 제한은 nginx 쪽에서 (allowed_groups) — 여기서는 걸지 않음
 
       OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180

@@ -50,10 +50,35 @@
   2. `campus/.env` 작성 (`.env.example` 참고)
   3. Jenkins build(`campus` 체크) → restart(`nginx` 체크)
   4. Keycloak `dlab` realm 에 `강사` 그룹이 없으면 만들기 (없으면 관리자만 들어감)
+- 통합 포털 `www.dlab.coding`(bonui-web)이 campus API 일부를 씀 — nginx `default.conf`
+  - `/api/portal/` 학생용: Keycloak 없음, 학생 쿠키 `dlab_student`(`CAMPUS_COOKIE_DOMAIN=.dlab.coding`, taja·learn 과 공용)로 campus 가 확인
+  - `/api/staff/` 선생님용: Keycloak `관리자`·`강사`, GET 만. 로그인 전에는 302 가 아니라 **401** (화면의 fetch 용이라 `require-staff.inc` 를 안 씀)
+  - 둘 다 `proxy_pass_request_headers off` 라 브라우저 헤더는 적어 둔 것만 넘어감 → campus 가 새 헤더를 읽게 되면 여기에 추가
+  - 그 밖의 `/api/` 는 404. `/staff/login` 은 로그인 확인 뒤 `/` 로 (돌아올 주소는 고정)
+  - `/` 의 정적 파일은 `Cache-Control: no-cache` (배포 뒤 예전 js 가 남지 않게)
+  - 원생 관리 화면은 포털 안 iframe 으로 뜸 → `campus.dlab.coding.conf` 의 `frame-ancestors` 가 `www.dlab.coding` 만 허용
 - 백업: 학생 개인정보가 있으므로 `docker exec postgres pg_dump -U admin -n campus bonui` 를 정기적으로 (아직 자동화 안 됨)
 - 학원 공용 **포인트**와 **학생 로그인**(이름 + 로그인 번호)도 campus 가 맡음. 학생용 서비스는 bonui_net 에서 `http://campus:8800/api/internal/…` 를
   `X-Service-Token` (= `CAMPUS_SERVICE_TOKEN`) 으로 부름. nginx 는 `campus.dlab.coding/api/internal/` 을 막음
 - `CAMPUS_REQUIRE_STAFF=1`: nginx 를 거치지 않은 요청(다른 컨테이너)은 직원용 API 를 못 씀
+
+### 포털 배포 순서 (campus · auth · nginx · web)
+
+1. 세 저장소(bonui-campus, bonui-docker, bonui-web)를 `main` 에 push
+2. Jenkins restart(`auth`·`nginx` 체크) — 서버 `~/docker` 를 최신으로 받고, 로그아웃 설정·nginx 설정을 반영. `nginx -t` 가 실패하면 nginx 는 예전 설정으로 계속 돌지만, 서버 파일은 이미 새것이라 고치기 전에 `web` 컨테이너를 다시 시작하면 안 됨
+3. Jenkins build(`campus` 체크) — 새 API 와 `CAMPUS_COOKIE_DOMAIN`
+4. Jenkins build(`web` 체크) — 포털 화면 (맨 마지막: 화면이 위 API 를 씀)
+- login(Keycloak)·taja·learn 은 다시 시작하지 않아도 됨. 새 비밀값·DB 작업 없음 (campus DB 구조도 그대로)
+
+배포한 뒤 확인:
+
+- [ ] `docker exec web nginx -t` 통과. `curl -I http://www.dlab.coding/menu.js` 에 `Cache-Control: no-cache`. PC 마다 처음 한 번은 Ctrl+F5 (예전 파일이 남아 있을 수 있음)
+- [ ] 로그인 전 `curl -i http://www.dlab.coding/api/staff/me` 가 **401 JSON** (302 아님), `/api/students` 는 404, `/api/portal/me` 는 `{"student":null}`
+- [ ] 학생이 포털에서 로그인 → 타자 연습·코딩 교실에 로그인 없이 들어감. 한 곳에서 로그아웃하면 모두 풀림
+- [ ] 선생님 로그인 → 대시보드, 원생 관리(학생·반·상담)가 포털 안에 뜸
+- [ ] 선생님 로그아웃 → 포털 첫 화면 → 다시 "선생님 로그인" 을 누르면 **비밀번호를 물어봄**. `docker logs --since 5m oauth2-proxy` 에 `backend logout` 오류가 없음
+- [ ] 관리자·강사 그룹이 아닌 Keycloak 계정: `/staff/login` 과 `/api/staff/me` 가 **403**, `campus.dlab.coding` 도 403
+- [ ] 로그인하고 30분 넘게 지난 뒤에도 선생님 로그인이 유지되고, 그때 로그아웃해도 비밀번호를 물어봄. 브라우저 쿠키가 `_dlab_sso_0`·`_dlab_sso_1` 로 나뉘어 있으면 특히 확인 (auth 항목 참고)
 
 ## taja (타자 연습, 학생용)
 
@@ -133,10 +158,15 @@
 - nginx 에서 사이트별로 켬: server 에 `include .../sso/server.inc;`, location 에 `sso/require.inc` (로그인한 누구나)
   또는 `sso/require-admin.inc` (Keycloak `관리자` 그룹만, 그룹 이름은 `server.inc` 에 URL 인코딩으로 들어 있음)
   - 지금 보호: signage(관리자만), campus(관리자·강사, `sso/require-staff.inc`)
-  - 보호하지 않음: www(`default.conf`)·slideshow (누구나), scratch(학생용), wiki·wikijs·jenkins(각자 OIDC 로 연결 예정), dns, login
+  - 보호하지 않음: www(`default.conf`, 단 `/api/staff/`·`/staff/login` 은 관리자·강사)·slideshow (누구나), scratch(학생용), wiki·wikijs·jenkins(각자 OIDC 로 연결 예정), dns, login
 - 보호된 사이트의 예전 주소 `<이름>.coding` 은 dlab 주소로 301 (쿠키가 안 붙어 로그인이 반복되므로)
 - oauth2-proxy 가 꺼져 있으면 보호된 사이트는 500
-- 로그아웃: `http://auth.dlab.coding/oauth2/sign_out` (oauth2-proxy 쿠키만 지움, Keycloak 세션은 남음)
+- 로그아웃: `http://auth.dlab.coding/oauth2/sign_out` → oauth2-proxy 쿠키를 지우고 **Keycloak 세션도 끝낸 뒤** `www.dlab.coding` 으로 (공용 PC 에서 다음 사람은 비밀번호를 다시 넣어야 함)
+  - `OAUTH2_PROXY_BACKEND_LOGOUT_URL` (`auth/docker-compose.yml`): oauth2-proxy 가 서버에서 Keycloak 로그아웃 주소를 `id_token_hint` 와 함께 부름. 돌아갈 주소는 nginx `auth.dlab.coding.conf`
+  - **실패해도 화면에는 안 보임** (쿠키는 지워지고 Keycloak 세션만 남음). `docker logs oauth2-proxy` 에서 `backend logout` 확인. 실패하는 경우:
+    Keycloak 이 꺼져 있거나 주소(realm·호스트)가 틀림 · 쿠키에 id_token 이 없음(`SESSION_COOKIE_MINIMAL`) · `_dlab_sso` 쿠키가 이미 없거나 깨짐(이때는 로그도 "getting authenticated session" 오류뿐) · Keycloak 서명 키를 바꾼 직후
+  - id_token 유효 시간이 지난 것은 괜찮음 (Keycloak 은 서명만 확인)
+  - 로그인이 4KB 를 넘으면 쿠키가 `_dlab_sso_0`, `_dlab_sso_1` 로 나뉨. 지금 `sso/*.inc` 는 연장된 쿠키를 하나만 전달하므로 30분 뒤 연장 때 깨질 수 있음 (아직 확인 안 함)
 - 처음 한 번 (Keycloak 관리 화면, `dlab` realm)
   1. Clients → Create client: Client ID `oauth2-proxy`, Client authentication On, Standard flow 만 On
      Valid redirect URIs `http://auth.dlab.coding/oauth2/callback`, Web origins `+`
