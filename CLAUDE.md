@@ -61,6 +61,30 @@
 - 학원 공용 **포인트**와 **학생 로그인**(이름 + 로그인 번호)도 campus 가 맡음. 학생용 서비스는 bonui_net 에서 `http://campus:8800/api/internal/…` 를
   `X-Service-Token` (= `CAMPUS_SERVICE_TOKEN`) 으로 부름. nginx 는 `campus.dlab.coding/api/internal/` 을 막음
 - `CAMPUS_REQUIRE_STAFF=1`: nginx 를 거치지 않은 요청(다른 컨테이너)은 직원용 API 를 못 씀
+- 학기·수업·반·결제·등하원·문자의 직원 API 는 모두 `campus.dlab.coding` 의 `location /` (Keycloak 관리자·강사)로 감 → nginx 는 바꿀 것이 없음. www 에는 열리지 않음 (`/api/staff/` 는 GET 만, 그 밖의 `/api/` 는 404)
+
+### 문자 켜는 순서 (비즈엠)
+
+처음에는 시험 모드(`CAMPUS_SMS_MODE` 비움 = `test`): 화면에 기록만 남고 실제로 나가지 않음.
+**실제 응답은 아직 본 적 없음**: 비즈엠 규격서 v2.15(2021년판)만 보고 만들었으므로 처음 켤 때 꼭 확인할 것.
+
+1. 비즈엠에서: 계정, 발신프로필키, 발신번호 등록. 서버 IP 등록이 필요할 수 있음 (`E132` = 허용되지 않은 IP, `M107`·`M307` = 발신번호 미등록)
+2. `campus/.env` 에 `CAMPUS_BIZM_USERID`·`CAMPUS_BIZM_PROFILE`·`CAMPUS_BIZM_SENDER`, 그리고 **`CAMPUS_SMS_ONLY` 에 내 번호** (git·문서에 적지 말 것)
+3. `CAMPUS_SMS_MODE=live` 로 바꾸고 Jenkins restart(`campus` 체크). 화면의 띠가 "정해 둔 번호 1개로만 실제로 나갑니다"인지 확인. 값이 틀리면 campus 가 켜지지 않으니 `docker logs campus` 를 볼 것
+4. 원생 관리 → 문자 → 「내 번호로 시험」. 실제로 온 문자, 기록의 상태(보냄·처리 중)와 결과 코드, 「결과 다시 조회」까지 확인. 상태가 "확인 필요"인데 문자는 왔으면 응답 모양이 규격서와 다른 것 → 켜지 말고 `bizm.py` 부터 고칠 것
+5. 확인한 뒤 `CAMPUS_SMS_ONLY` 를 비우고 다시 restart → 이때부터 보호자에게 실제로 나감 (등원·하원은 누르면 바로)
+- 멈추려면 `CAMPUS_SMS_MODE=test` 로 바꾸고 restart
+
+### 학기·결제·등하원·문자 배포 순서 (2026-12, 한 번)
+
+**DB 구조가 바뀜 (campus 마이그레이션 0005)**. SQLite 에서만 시험했고 **Postgres 에서는 아직 한 번도 실행된 적 없음** → 백업부터.
+
+1. 백업: `docker exec postgres pg_dump -U admin -n campus bonui > campus-전.sql` (파일 크기가 0 이 아닌지 볼 것. 학생 개인정보라 git·공유 폴더에 두지 않음)
+2. 세 저장소를 `main` 에 push → Jenkins restart(`nginx` 체크) 로 서버 `~/docker`(새 환경 변수가 든 compose)를 최신으로. build 는 이 폴더를 갱신하지 않음. `.env` 는 그대로 두면 시험 모드
+3. Jenkins build(`campus` 체크) → `docker logs campus` 에서 0005 가 끝났고 서버가 켜졌는지, 학생·반이 그대로인지 확인
+4. Jenkins build(`web` 체크) — 메뉴와 대시보드 타일 (맨 마지막)
+- 0005 가 실패하면 앱이 켜지지 않음. Postgres 는 한 트랜잭션이라 구조는 예전 그대로 남을 것 → 예전 campus 이미지로 되돌리고 오류를 고칠 것
+- 0005 가 끝난 뒤 예전 앱으로 되돌리려면 이미지만 바꾸지 말고 백업도 되돌려야 함. 그사이의 청구·등하원 기록은 사라짐
 
 ### 포털 배포 순서 (campus · auth · nginx · web)
 
@@ -68,7 +92,7 @@
 2. Jenkins restart(`auth`·`nginx` 체크) — 서버 `~/docker` 를 최신으로 받고, 로그아웃 설정·nginx 설정을 반영. `nginx -t` 가 실패하면 nginx 는 예전 설정으로 계속 돌지만, 서버 파일은 이미 새것이라 고치기 전에 `web` 컨테이너를 다시 시작하면 안 됨
 3. Jenkins build(`campus` 체크) — 새 API 와 `CAMPUS_COOKIE_DOMAIN`
 4. Jenkins build(`web` 체크) — 포털 화면 (맨 마지막: 화면이 위 API 를 씀)
-- login(Keycloak)·taja·learn 은 다시 시작하지 않아도 됨. 새 비밀값·DB 작업 없음 (campus DB 구조도 그대로)
+- login(Keycloak)·taja·learn 은 다시 시작하지 않아도 됨. 새 비밀값·DB 작업 없음
 
 배포한 뒤 확인:
 

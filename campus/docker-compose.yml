@@ -20,6 +20,15 @@ services:
       CAMPUS_SERVICE_TOKEN: ${CAMPUS_SERVICE_TOKEN}
       # 포털(www)에서 학생이 로그인하면 이 쿠키를 타자 연습·코딩 교실과 같이 씀
       CAMPUS_COOKIE_DOMAIN: .dlab.coding
+      # 문자·알림톡 (비즈엠). test = 기록만 남고 실제로 나가지 않음, live = 실제로 보냄. 켜는 순서는 CLAUDE.md
+      CAMPUS_SMS_MODE: ${CAMPUS_SMS_MODE:-test}
+      CAMPUS_SMS_ONLY: ${CAMPUS_SMS_ONLY:-}
+      CAMPUS_BIZM_USERID: ${CAMPUS_BIZM_USERID:-}
+      CAMPUS_BIZM_PROFILE: ${CAMPUS_BIZM_PROFILE:-}
+      CAMPUS_BIZM_SENDER: ${CAMPUS_BIZM_SENDER:-}
+      CAMPUS_BIZM_URL: ${CAMPUS_BIZM_URL:-}
+      # 온라인 결제 회사 이름. 아직 없음 → 비워 둘 것 (모르는 이름이면 campus 가 켜지지 않음)
+      CAMPUS_PAY_PROVIDER: ${CAMPUS_PAY_PROVIDER:-}
 
     # 포트는 열지 않음: 학생 개인정보가 있어서 반드시 nginx(로그인 확인)를 거쳐야 함
     #   web(nginx) 이 bonui_net 에서 http://campus:8800 으로 접근
