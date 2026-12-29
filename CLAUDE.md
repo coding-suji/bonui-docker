@@ -53,7 +53,8 @@
 - 통합 포털 `www.dlab.coding`(bonui-web)이 campus API 일부를 씀 — nginx `default.conf`
   - `/api/portal/` 학생용: Keycloak 없음, 학생 쿠키 `dlab_student`(`CAMPUS_COOKIE_DOMAIN=.dlab.coding`, taja·learn 과 공용)로 campus 가 확인
   - `/api/staff/` 선생님용: Keycloak `관리자`·`강사`, GET 만. 로그인 전에는 302 가 아니라 **401** (화면의 fetch 용이라 `require-staff.inc` 를 안 씀)
-  - 둘 다 `proxy_pass_request_headers off` 라 브라우저 헤더는 적어 둔 것만 넘어감 → campus 가 새 헤더를 읽게 되면 여기에 추가
+  - `/api/kiosk/` 등하원 태블릿용(`kiosk.html`): Keycloak 없음, 태블릿 쿠키 `dlab_kiosk` 로 campus 가 확인. GET·POST 만, 본문 4k. `campus.dlab.coding` 에서는 404. 직원용 `/api/kiosks` 는 거꾸로 `campus.dlab.coding` 에만
+  - 셋 다 `proxy_pass_request_headers off` 라 브라우저 헤더는 적어 둔 것만 넘어감 → campus 가 새 헤더를 읽게 되면 여기에 추가
   - 그 밖의 `/api/` 는 404. `/staff/login` 은 로그인 확인 뒤 `/` 로 (돌아올 주소는 고정)
   - `/` 의 정적 파일은 `Cache-Control: no-cache` (배포 뒤 예전 js 가 남지 않게)
   - 원생 관리 화면은 포털 안 iframe 으로 뜸 → `campus.dlab.coding.conf` 의 `frame-ancestors` 가 `www.dlab.coding` 만 허용
@@ -85,6 +86,14 @@
 4. Jenkins build(`web` 체크) — 메뉴와 대시보드 타일 (맨 마지막)
 - 0005 가 실패하면 앱이 켜지지 않음. Postgres 는 한 트랜잭션이라 구조는 예전 그대로 남을 것 → 예전 campus 이미지로 되돌리고 오류를 고칠 것
 - 0005 가 끝난 뒤 예전 앱으로 되돌리려면 이미지만 바꾸지 말고 백업도 되돌려야 함. 그사이의 청구·등하원 기록은 사라짐
+
+### 등하원 태블릿 배포 순서 (한 번)
+
+1. 세 저장소를 `main` 에 push → Jenkins build(`campus` 체크). 마이그레이션 0006 은 새 표 `kiosk_devices` 하나뿐 (기존 표는 그대로). `docker logs campus` 에서 켜졌는지 확인
+2. Jenkins restart(`nginx` 체크) — `/api/kiosk/` 가 열림
+3. Jenkins build(`web` 체크) — `kiosk.html`
+- 확인: `curl -i http://www.dlab.coding/api/kiosk/me` 는 **401 JSON**, `/api/kiosks` 는 404, `http://campus.dlab.coding/api/kiosk/me` 는 404. 태블릿 등록은 `../bonui-web/CLAUDE.md` 의 "등하원 태블릿"
+- campus 를 다시 켜면 틀린 횟수 제한만 처음부터 셈. 태블릿 등록은 DB 에 남음
 
 ### 포털 배포 순서 (campus · auth · nginx · web)
 
