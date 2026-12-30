@@ -113,6 +113,38 @@
 - [ ] 관리자·강사 그룹이 아닌 Keycloak 계정: `/staff/login` 과 `/api/staff/me` 가 **403**, `campus.dlab.coding` 도 403
 - [ ] 로그인하고 30분 넘게 지난 뒤에도 선생님 로그인이 유지되고, 그때 로그아웃해도 비밀번호를 물어봄. 브라우저 쿠키가 `_dlab_sso_0`·`_dlab_sso_1` 로 나뉘어 있으면 특히 확인 (auth 항목 참고)
 
+## 본사 교안 (www 의 `/lessons/`)
+
+본사 교안 복제본을 선생님에게만 보여 줌. 받아 오는 프로그램은 `../bonui-lessons`(컨테이너 아님, 서버의 systemd), 화면은 bonui-web 의 `lessons.html`. **본사 자료는 외부 공개 금지** → 로그인 없이 보이는 주소를 만들지 말 것
+
+- 자료 폴더 `/home/claude/lessons-data` 의 `current/`·`web/` 만 `web` 컨테이너의 `/srv/lessons/` 아래에 따로 연결 (읽기 전용). state·history·reports 는 컨테이너에 없음. 다른 곳이면 `nginx/.env` 의 `LESSONS_DATA_DIR`
+- **nginx 가 켜져 있는 동안 `current/`·`web/` 폴더 자체를 지우고 다시 만들거나 바꿔치지 말 것** (안의 파일만 바꿀 것). 컨테이너는 예전 폴더를 계속 봄 → 그랬다면 Jenkins restart(`nginx` 체크)
+- `default.conf` 에서 여는 것은 둘뿐, 모두 Keycloak `관리자`·`강사`, GET·HEAD 만. 그 밖의 `/lessons/`(state·history·reports)는 404
+  - `/lessons/catalog.json` ← `web/catalog.json`. 오류는 JSON (로그인 전 401)
+  - `/lessons/files/<경로>` ← `current/<경로>`. 로그인 전에는 로그인 화면으로 갔다가 `lessons.html` 로 돌아옴 (파일 주소로 돌려보내면 이름의 `#`·`%`·`?`·`+` 가 깨짐)
+- 미리보기는 pdf·그림(svg 제외)·mp4/mp3/wav·글자(코드 포함)와 `과목정보.html` 만, 나머지와 `?dl=1` 은 내려받기. 종류를 늘리려면 `default.conf` 의 map 과 `types`, bonui-web 의 `lessons.js`·`dev/lessons_dev.py` 를 같이
+- html 의 CSP 에 `allow-same-origin` 이 있는 까닭: 없으면 그 안의 그림 요청에 로그인 쿠키가 안 붙어 그림이 깨짐. **`allow-scripts` 는 절대 넣지 말 것** (둘이 같이 있으면 막는 뜻이 없어짐)
+- 심볼릭 링크는 엔진이 `current/` 안의 상대 링크로만 만들 것. state 등 자료 폴더의 다른 곳을 가리키면 컨테이너에 없어 404 (단 nginx 가 링크를 막는 것은 아니라 `/etc/…` 같은 컨테이너 안의 파일은 따라감)
+- nginx(컨테이너 안 uid 101)가 읽을 수 있어야 함: 폴더 755, 파일 644 (`web/catalog.json` 도). 못 읽으면 403
+
+배포 순서 (**nginx 설정은 만든 곳에서 실행해 보지 못함** → 1번을 꼭 할 것):
+
+1. `bash nginx/test/lessons.sh` — 시험용 컨테이너에서 규칙 확인 (docker 를 쓸 수 있는 계정으로)
+2. 두 폴더가 **모두** 있는지 확인: `ls -ld /home/claude/lessons-data/{web,current}`. 하나라도 없이 nginx 를 켜면 docker 가 root 소유로 만들어 동기화가 실패함
+3. bonui-docker 를 `main` 에 push → Jenkins restart(`nginx` 체크). 새 볼륨 때문에 컨테이너를 다시 만들어야 하고(restart 가 그렇게 함), `nginx -s reload` 로는 안 됨. 몇 초 동안 모든 사이트가 끊김
+4. bonui-web 을 `main` 에 push → Jenkins build(`web` 체크)
+
+배포한 뒤 확인:
+
+- [ ] `docker exec web nginx -t`, `docker exec web ls /srv/lessons` 가 `current`·`web` 둘뿐
+- [ ] 쓰기 막힘: `docker exec web touch /srv/lessons/current/x` 와 `…/web/x` 가 `Read-only file system`
+- [ ] `docker exec -u nginx web head -c 100 /srv/lessons/web/catalog.json` 이 읽힘
+- [ ] 로그인 없이: `curl -i http://www.dlab.coding/lessons/catalog.json` 은 **401 JSON**, `curl -i http://www.dlab.coding/lessons/files/x.pdf` 는 **302**(auth.dlab.coding), `curl -i http://www.dlab.coding/lessons/state/lessons.db` 는 **404**, `curl -I http://www.dlab.coding/lessons.html` 은 200
+- [ ] 시크릿 창과 학생 로그인으로 `lessons.html` → 로그인 안내만 보이고 메뉴에 "본사 교안" 이 없음
+- [ ] 선생님 로그인 → 과목 열기, pdf 미리보기, mp4 중간으로 건너뛰기, pptx 내려받기(한글 이름), 과목 정보의 그림이 보임
+- [ ] 관리자·강사가 아닌 Keycloak 계정: 두 주소 모두 403
+- [ ] 로그인 30분 뒤에도 파일이 열림 (쿠키 연장)
+
 ## taja (타자 연습, 학생용)
 
 - 이미지는 `../../bonui-taja` 에서 빌드, Jenkins build(`taja` 체크)
@@ -192,7 +224,7 @@
 - nginx 에서 사이트별로 켬: server 에 `include .../sso/server.inc;`, location 에 `sso/require.inc` (로그인한 누구나)
   또는 `sso/require-admin.inc` (Keycloak `관리자` 그룹만, 그룹 이름은 `server.inc` 에 URL 인코딩으로 들어 있음)
   - 지금 보호: signage(관리자만), campus(관리자·강사, `sso/require-staff.inc`)
-  - 보호하지 않음: www(`default.conf`, 단 `/api/staff/`·`/staff/login` 은 관리자·강사)·slideshow (누구나), scratch(학생용), wiki·wikijs·jenkins(각자 OIDC 로 연결 예정), dns, login
+  - 보호하지 않음: www(`default.conf`, 단 `/api/staff/`·`/staff/login`·`/lessons/` 는 관리자·강사)·slideshow (누구나), scratch(학생용), wiki·wikijs·jenkins(각자 OIDC 로 연결 예정), dns, login
 - 보호된 사이트의 예전 주소 `<이름>.coding` 은 dlab 주소로 301 (쿠키가 안 붙어 로그인이 반복되므로)
 - oauth2-proxy 가 꺼져 있으면 보호된 사이트는 500
 - 로그아웃: `http://auth.dlab.coding/oauth2/sign_out` → oauth2-proxy 쿠키를 지우고 **Keycloak 세션도 끝낸 뒤** `www.dlab.coding` 으로 (공용 PC 에서 다음 사람은 비밀번호를 다시 넣어야 함)
